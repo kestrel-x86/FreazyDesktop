@@ -1,0 +1,81 @@
+name: Nightly build
+
+on:
+  schedule:
+    - cron: '17 3 * * *'   # 03:17 UTC every day
+  workflow_dispatch:        # adds a manual "Run workflow" button
+
+permissions:
+  contents: read
+  actions: read            # lets the check list earlier artifacts
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      upstream: ${{ steps.check.outputs.upstream }}
+      id: ${{ steps.check.outputs.id }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upstream=$(gh api repos/IArchi/FreazyKam/commits/HEAD --jq .sha)
+          id="${upstream:0:7}-${GITHUB_SHA:0:7}"   # app commit + your wrapper commit
+          build=false
+          for os in windows linux; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=FreazyKam-$os-$id" \
+              --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [ "$count" = "0" ]; then build=true; fi
+          done
+          # A manual run always builds
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then build=true; fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    strategy:
+      fail-fast: false      # one platform failing doesn't cancel the other
+      matrix:
+        include:
+          - os: windows-latest
+            flags: --win portable
+            ext: exe
+            name: windows
+          - os: ubuntu-latest
+            flags: --linux AppImage
+            ext: AppImage
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5          # your wrapper (main.js, package.json)
+      - uses: actions/checkout@v5          # latest FreazyKam source
+        with:
+          repository: IArchi/FreazyKam
+          path: upstream
+          ref: ${{ needs.check.outputs.upstream }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      - name: Build web app
+        working-directory: upstream
+        run: |
+          npm install
+          npm run build -- --base=./
+      - name: Package Electron app
+        shell: bash
+        run: |
+          cp -r upstream/dist dist
+          rm -rf upstream
+          npm install --save-dev electron electron-builder
+          npx electron-builder ${{ matrix.flags }} --publish never -c.directories.output=release
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FreazyKam-${{ matrix.name }}-${{ needs.check.outputs.id }}
+          path: release/*.${{ matrix.ext }}
+          retention-days: 90
+          if-no-files-found: error
