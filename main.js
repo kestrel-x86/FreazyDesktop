@@ -11,14 +11,14 @@ protocol.registerSchemesAsPrivileged([
 app.whenReady().then(() => {
   protocol.handle('app', (request) => {
     let file = decodeURIComponent(new URL(request.url).pathname);
-    if (file === '/') file = '/index.html';
+    if (file.endsWith('/')) file += 'index.html';
     const full = path.join(root, file);
     if (!full.startsWith(root + path.sep)) return new Response('Not found', { status: 404 });
     return net.fetch(pathToFileURL(full).toString());
   });
 
   const win = new BrowserWindow({ width: 1400, height: 900, autoHideMenuBar: true });
-  win.loadURL('app://freazykam/index.html');
+  win.loadURL('app://freazykam/app/index.html');
 });
 
 app.on('window-all-closed', () => app.quit());
