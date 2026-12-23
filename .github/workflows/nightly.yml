@@ -1,14 +1,14 @@
 name: Nightly build
- 
+
 on:
   schedule:
     - cron: '17 3 * * *'   # 03:17 UTC every day
   workflow_dispatch:        # adds a manual "Run workflow" button
- 
+
 permissions:
   contents: read
   actions: read            # lets the check list earlier artifacts
- 
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -34,7 +34,7 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
           echo "id=$id" >> "$GITHUB_OUTPUT"
- 
+
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
@@ -64,7 +64,7 @@ jobs:
       - name: Build web app
         working-directory: upstream
         run: |
-          npm install
+          npm ci
           npm run build -- --base=./
       - name: Package Electron app
         shell: bash
@@ -79,7 +79,7 @@ jobs:
           path: release/*.${{ matrix.ext }}
           retention-days: 90
           if-no-files-found: error
- 
+
   release:
     needs: [check, build]        # runs only if both platforms built
     runs-on: ubuntu-latest
@@ -102,6 +102,5 @@ jobs:
           else
             gh release create "$TAG" files/* --target "$GITHUB_SHA" \
               --title "FreazyKam $TAG" \
-              --notes "Built from IArchi/FreazyKam commit ${{ needs.check.outputs.upstream }}"
+              --notes "Built from RickMcConney/FreazyKam2 commit ${{ needs.check.outputs.upstream }}"
           fi
- 
