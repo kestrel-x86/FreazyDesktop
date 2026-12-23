@@ -1,0 +1,26 @@
+{
+  "name": "freazykam-desktop",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "local.freazykam.desktop",
+    "productName": "FreazyKam",
+    "files": [
+      "main.js",
+      "dist/**"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "mac": {
+      "target": "zip"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}
