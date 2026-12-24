@@ -1,5 +1,4 @@
-const { app, BrowserWindow, protocol, net } = require('electron');
-const path = require('path');
+const { app, BrowserWindow, protocol, net, dialog } = require('electron'); const path = require('path');
 const { pathToFileURL } = require('url');
 
 const root = path.join(__dirname, 'dist');
@@ -18,6 +17,16 @@ app.whenReady().then(() => {
   });
 
   const win = new BrowserWindow({ width: 1400, height: 900, autoHideMenuBar: true });
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      buttons: ['Stay', 'Close anyway'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Close FreazyKam? Unsaved changes may be lost.'
+    });
+    if (choice === 1) event.preventDefault(); // allows the window to close
+  });
   win.loadURL('app://freazykam/app/index.html');
 });
 
